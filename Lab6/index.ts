@@ -10,30 +10,49 @@ const todoSchema = new mongoose.Schema(
 );
 const TodoModel = mongoose.model("TodoModel", todoSchema);
 export default function Lab6(app) {
-  app.get("/api/lab6/connection", (req, res) => {
+  const status = (req, res) => {
+    const configured = Boolean(process.env.DATABASE_CONNECTION_STRING);
     const connected = mongoose.connection.readyState === 1;
     res.json({
       mongo: connected,
       database: connected ? mongoose.connection.name : "not connected",
-      host: connected ? mongoose.connection.host : null,
+      configured,
+      ...(configured ? {} : { note: "DATABASE_CONNECTION_STRING is not set." }),
     });
-  });
-  app.get("/api/lab6/todos", async (req, res) => {
-    const filter = req.query.completed === "true" ? { completed: true } : {};
+  };
+  const findTodos = async (req, res) => {
+    const { completed } = req.query;
+    const filter =
+      completed === "true" ? { completed: true }
+      : completed === "false" ? { completed: false }
+      : {};
     res.json(await TodoModel.find(filter));
-  });
-  app.get("/api/lab6/todos/:id", async (req, res) => {
+  };
+  const findCompleted = async (req, res) => {
+    res.json(await TodoModel.find({ completed: true }));
+  };
+  const findTodoById = async (req, res) => {
     res.json(await TodoModel.findById(req.params.id));
-  });
-  app.post("/api/lab6/todos", async (req, res) => {
+  };
+  const createTodo = async (req, res) => {
     const todo = await TodoModel.create({ completed: false, ...req.body, _id: uuidv4() });
     res.json(todo);
-  });
-  app.put("/api/lab6/todos/:id", async (req, res) => {
+  };
+  const updateTodo = async (req, res) => {
     await TodoModel.updateOne({ _id: req.params.id }, { $set: req.body });
     res.json(await TodoModel.findById(req.params.id));
-  });
-  app.delete("/api/lab6/todos/:id", async (req, res) => {
+  };
+  const deleteTodo = async (req, res) => {
     res.json(await TodoModel.deleteOne({ _id: req.params.id }));
-  });
+  };
+  for (const base of ["/lab6", "/api/lab6"]) {
+    app.get(`${base}/status`, status);
+    app.get(`${base}/connection`, status);
+    app.get(`${base}/todos`, findTodos);
+    app.get(`${base}/todos/completed`, findCompleted);
+    app.get(`${base}/todos/:id`, findTodoById);
+    app.post(`${base}/todos`, createTodo);
+    app.put(`${base}/todos/:id`, updateTodo);
+    app.delete(`${base}/todos/:id`, deleteTodo);
+  }
 }
